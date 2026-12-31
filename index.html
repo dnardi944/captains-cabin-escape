@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Captain's Cabin (1847) — 3D Escape Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Atmospheric vignette -->
+    <div id="vignette"></div>
+
+    <!-- Top HUD -->
+    <header id="hud-top" class="hidden">
+      <div class="hud-left">
+        <span class="hud-title">HMS MERIDIAN · 1847</span>
+        <span id="timer-display">00:00</span>
+      </div>
+      <div class="hud-controls">
+        <button id="btn-hint" class="hud-btn" title="Get a subtle hint (H)">Hint</button>
+        <button id="btn-sway" class="hud-btn" title="Toggle ship sway">Sway: On</button>
+        <button id="btn-audio" class="hud-btn" title="Toggle sound">Sound: On</button>
+      </div>
+    </header>
+
+    <!-- Crosshair & Interact Prompt -->
+    <div id="crosshair" class="hidden">
+      <div class="crosshair-dot"></div>
+      <div id="interact-prompt" class="hidden"></div>
+    </div>
+
+    <!-- Toast / Notification -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- Bottom Inventory Bar -->
+    <footer id="inventory-bar" class="hidden">
+      <div class="inv-label">INVENTORY</div>
+      <div id="inventory-slots"></div>
+    </footer>
+
+    <!-- Controls Helper -->
+    <div id="controls-help" class="hidden">
+      <span><b>WASD</b> Move</span>
+      <span><b>Mouse</b> Look</span>
+      <span><b>Click / E</b> Inspect</span>
+      <span><b>1-4</b> Select Item</span>
+      <span><b>ESC</b> Free Cursor</span>
+    </div>
+
+    <!-- Mobile / Touch Controls (auto-shown on touch devices) -->
+    <div id="touch-controls" class="hidden">
+      <div id="touch-joy-base" aria-label="Move joystick">
+        <div id="touch-joy-knob"></div>
+      </div>
+      <button id="btn-touch-interact" class="touch-interact-btn hidden">Inspect</button>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <div id="start-overlay" class="overlay-screen">
+      <div class="parchment-card title-card">
+        <div class="card-crest">⚓</div>
+        <div class="card-subtitle">ABOARD THE HMS MERIDIAN · NOVEMBER 1847</div>
+        <h1>The Captain's Cabin</h1>
+        <p class="story-lead">
+          A violent Atlantic squall has slammed the oak bulkhead shut and jammed the outer bolt.
+          Captain Vance vanished before the watch changed—leaving only his ship's log, his charts,
+          and a locked cabin between you and the open deck.
+        </p>
+        <div class="controls-preview">
+          <div><span>WASD / Arrows</span> Move</div>
+          <div><span>Mouse / Drag</span> Look Around</div>
+          <div><span>Click or E</span> Inspect &amp; Use</div>
+        </div>
+        <button id="btn-start" class="primary-btn">Enter the Cabin</button>
+      </div>
+    </div>
+
+    <!-- Interactive Puzzle / Inspection Modal -->
+    <div id="modal-overlay" class="overlay-screen hidden">
+      <div id="modal-content" class="parchment-card modal-card">
+        <button id="btn-modal-close" class="modal-close" title="Close (ESC)">&times;</button>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victory-overlay" class="overlay-screen hidden">
+      <div class="parchment-card title-card">
+        <div class="card-crest">🗝️</div>
+        <div class="card-subtitle">THE BULKHEAD SWINGS OPEN</div>
+        <h1>You Escaped the Cabin!</h1>
+        <p class="story-lead">
+          Salt spray hits your face as the heavy oak door yields to the Captain's Master Key.
+          Beyond the stern, the lighthouse beacon cuts through the breaking storm.
+        </p>
+        <div id="victory-stats" class="victory-stats"></div>
+        <button id="btn-replay" class="primary-btn">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
