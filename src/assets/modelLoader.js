@@ -1,12 +1,9 @@
-import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
 
 /**
- * Optional Blender .glb replacements.
- * Drop a matching .glb into public/models/ and call tryLoadCustomModel()
- * to seamlessly replace procedural geometry while keeping interaction bounds.
+ * Blender-sculpted .glb assets stored in public/models/.
  */
 export const MODEL_MANIFEST = {
   desk: './models/desk.glb',
@@ -17,28 +14,49 @@ export const MODEL_MANIFEST = {
   globe: './models/globe.glb',
   ship_wheel: './models/ship_wheel.glb',
   cabin_door: './models/cabin_door.glb',
-  lantern: './models/lantern.glb'
+  lantern: './models/lantern.glb',
+  chair: './models/chair.glb'
 };
 
 /**
- * Attempts to load a Blender-exported .glb model for the given key.
- * If the file does not exist (404), silently falls back to the procedural mesh.
+ * Loads a Blender-exported .glb model into targetGroup, replacing any meshes
+ * flagged with `userData.proceduralVisual = true`, and automatically wires
+ * interactable metadata and optional callbacks for animated sub-pivots.
  */
 export async function tryLoadCustomModel(key, targetGroup, options = {}) {
   const url = MODEL_MANIFEST[key];
   if (!url) return null;
 
   try {
-    const head = await fetch(url, { method: 'HEAD' });
-    if (!head.ok) return null;
-
     const gltf = await loader.loadAsync(url);
     const model = gltf.scene;
 
+    // Extract interaction metadata from existing procedural meshes if any
+    let inheritedInteract = null;
+    targetGroup.traverse((child) => {
+      if (!inheritedInteract && child.userData && child.userData.interactId) {
+        inheritedInteract = {
+          interactId: child.userData.interactId,
+          interactLabel: child.userData.interactLabel,
+          actionHint: child.userData.actionHint
+        };
+      }
+    });
+
+    const interactMeta = options.interact || inheritedInteract;
+
     model.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
+        child.castShadow = options.castShadow !== false;
+        child.receiveShadow = options.receiveShadow !== false;
+        if (interactMeta) {
+          child.userData.interactId = interactMeta.interactId;
+          child.userData.interactLabel = interactMeta.interactLabel;
+          child.userData.actionHint = interactMeta.actionHint;
+          if (options.interactables) {
+            options.interactables.push(child);
+          }
+        }
       }
     });
 
@@ -52,7 +70,7 @@ export async function tryLoadCustomModel(key, targetGroup, options = {}) {
       model.rotation.y = options.rotationY;
     }
 
-    // Hide procedural meshes tagged as replaceable while preserving hitboxes
+    // Hide procedural fallback geometry cleanly
     targetGroup.traverse((child) => {
       if (child.userData && child.userData.proceduralVisual) {
         child.visible = false;
@@ -60,9 +78,14 @@ export async function tryLoadCustomModel(key, targetGroup, options = {}) {
     });
 
     targetGroup.add(model);
+
+    if (typeof options.onLoaded === 'function') {
+      options.onLoaded(model);
+    }
+
     return model;
-  } catch {
-    // No custom model present yet — keep procedural 3D asset
+  } catch (err) {
+    console.warn(`[modelLoader] Falling back to procedural mesh for "${key}":`, err?.message || err);
     return null;
   }
 }

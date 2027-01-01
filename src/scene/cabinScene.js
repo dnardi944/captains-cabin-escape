@@ -403,9 +403,11 @@ export function buildCabinScene() {
   deskGroup.add(inkwell);
 
   tagProcedural(deskGroup);
+  // Keep desk lamp light outside procedural visibility toggle
+  deskLampLight.userData.proceduralVisual = false;
   scene.add(deskGroup);
   addCollider(-1.12, 1.12, 0.62, 1.9);
-  tryLoadCustomModel('desk', deskGroup);
+  tryLoadCustomModel('desk', deskGroup, { interactables });
 
   // Open 1847 Captain's Logbook (Interactable on Desk!)
   const logbookGroup = new THREE.Group();
@@ -476,6 +478,7 @@ export function buildCabinScene() {
   tagProcedural(chairGroup);
   scene.add(chairGroup);
   addCollider(-0.35, 0.55, 1.9, 2.65);
+  tryLoadCustomModel('chair', chairGroup);
 
   // --- B. MAHOGANY BOOKSHELF (West Wall) ---
   const shelfGroup = new THREE.Group();
@@ -542,10 +545,14 @@ export function buildCabinScene() {
   animated.bookshelfKeyGroup = keyRevealGroup;
 
   tagProcedural(shelfGroup);
+  // Keep the animated reveal key visible even after Blender bookshelf loads
+  keyRevealGroup.traverse((c) => {
+    c.userData.proceduralVisual = false;
+  });
   scene.add(shelfGroup);
   registerInteractable(shelfGroup, 'bookshelf', "Captain's Bookshelf", 'Inspect Volumes');
   addCollider(-W / 2, -W / 2 + 0.72, -1.48, 0.48);
-  tryLoadCustomModel('bookshelf', shelfGroup);
+  tryLoadCustomModel('bookshelf', shelfGroup, { interactables });
 
   // --- C. NAVIGATION CHART TABLE (East Wall) ---
   const chartTableGroup = new THREE.Group();
@@ -590,10 +597,13 @@ export function buildCabinScene() {
   chartTableGroup.add(rolledChart);
 
   tagProcedural(chartTableGroup);
+  // Keep the high-res canvas Sea Chart plane resting on top of the Blender table
+  seaChartMesh.userData.proceduralVisual = false;
+  seaChartMesh.position.y = 0.888;
   scene.add(chartTableGroup);
   registerInteractable(chartTableGroup, 'chart_table', '1847 Nautical Sea Chart', 'Examine Chart');
   addCollider(W / 2 - 1.22, W / 2, -0.02, 1.82);
-  tryLoadCustomModel('chart_table', chartTableGroup);
+  tryLoadCustomModel('chart_table', chartTableGroup, { interactables });
 
   // --- D. WALL-MOUNTED BRASS CHRONOMETER SAFE (East Wall, North of Chart Table) ---
   const safeGroup = new THREE.Group();
@@ -661,7 +671,15 @@ export function buildCabinScene() {
   tagProcedural(safeGroup);
   scene.add(safeGroup);
   registerInteractable(safeGroup, 'brass_safe', 'Brass Combination Safe', 'Unlock Dial');
-  tryLoadCustomModel('brass_safe', safeGroup);
+  tryLoadCustomModel('brass_safe', safeGroup, {
+    interactables,
+    onLoaded: (model) => {
+      const doorPivot = model.getObjectByName('SafeDoorPivot');
+      if (doorPivot) animated.safeDoorPivot = doorPivot;
+      const scrollNode = model.getObjectByName('SafeScrollNode');
+      if (scrollNode) animated.safeScrollMesh = scrollNode;
+    }
+  });
 
   // --- E. CAPTAIN'S SEA CHEST (North-East Corner) ---
   const chestGroup = new THREE.Group();
@@ -735,7 +753,15 @@ export function buildCabinScene() {
   scene.add(chestGroup);
   registerInteractable(chestGroup, 'sea_chest', "Captain's Sea Chest", 'Examine Lock');
   addCollider(1.65, 3.05, -3.28, -2.22);
-  tryLoadCustomModel('sea_chest', chestGroup);
+  tryLoadCustomModel('sea_chest', chestGroup, {
+    interactables,
+    onLoaded: (model) => {
+      const lidPivot = model.getObjectByName('ChestLidPivot');
+      if (lidPivot) animated.chestLidPivot = lidPivot;
+      const keyNode = model.getObjectByName('ChestKeyNode');
+      if (keyNode) animated.chestKeyMesh = keyNode;
+    }
+  });
 
   // --- F. HEAVY OAK BULKHEAD CABIN DOOR (North Wall Exit) ---
   const doorFrameGroup = new THREE.Group();
@@ -782,7 +808,18 @@ export function buildCabinScene() {
   tagProcedural(doorFrameGroup);
   scene.add(doorFrameGroup);
   registerInteractable(doorPivot, 'cabin_door', 'Heavy Oak Bulkhead Door', 'Unlock & Escape');
-  tryLoadCustomModel('cabin_door', doorFrameGroup);
+  tryLoadCustomModel('cabin_door', doorFrameGroup, {
+    interactables,
+    interact: {
+      interactId: 'cabin_door',
+      interactLabel: 'Heavy Oak Bulkhead Door',
+      actionHint: 'Unlock & Escape'
+    },
+    onLoaded: (model) => {
+      const leafPivot = model.getObjectByName('DoorLeafPivot');
+      if (leafPivot) animated.cabinDoorPivot = leafPivot;
+    }
+  });
 
   // =========================================================
   // 4. DECORATIVE 1800s PROPS (Atmosphere & Richness)
@@ -801,9 +838,10 @@ export function buildCabinScene() {
   gRing.position.y = 1.08;
   gRing.rotation.z = 0.35;
   globeGroup.add(gRing);
+  const globeTexture = createGlobeTexture();
   const gSphere = new THREE.Mesh(
     new THREE.SphereGeometry(0.29, 24, 18),
-    new THREE.MeshStandardMaterial({ map: createGlobeTexture(), roughness: 0.55 })
+    new THREE.MeshStandardMaterial({ map: globeTexture, roughness: 0.55 })
   );
   gSphere.position.y = 1.08;
   gSphere.rotation.z = 0.35;
@@ -813,7 +851,20 @@ export function buildCabinScene() {
   scene.add(globeGroup);
   registerInteractable(globeGroup, 'globe', 'Antique Terrestrial Globe', 'Spin Globe');
   addCollider(-3.0, -2.1, 2.1, 3.0);
-  tryLoadCustomModel('globe', globeGroup);
+  tryLoadCustomModel('globe', globeGroup, {
+    interactables,
+    onLoaded: (model) => {
+      const sphere = model.getObjectByName('GlobeSphere');
+      if (sphere && sphere.isMesh) {
+        sphere.material = new THREE.MeshStandardMaterial({
+          map: globeTexture,
+          roughness: 0.45,
+          metalness: 0.08
+        });
+        animated.globeSphere = sphere;
+      }
+    }
+  });
 
   // Framed Oil Painting of HMS Meridian (West Wall, South of Bookshelf)
   const paintingGroup = new THREE.Group();
@@ -914,23 +965,26 @@ export function buildCabinScene() {
     base.position.y = -0.75;
     pivot.add(base);
 
-    const light = new THREE.PointLight('#ff9d3b', 4.0, 9.5, 1.5);
-    light.position.y = -0.66;
+    tagProcedural(pivot);
+
+    const light = new THREE.PointLight('#ffaa46', 4.6, 10.5, 1.45);
+    light.position.y = -0.60;
     light.castShadow = true;
     light.shadow.mapSize.set(512, 512);
     light.shadow.bias = -0.002;
     pivot.add(light);
 
     scene.add(pivot);
+    tryLoadCustomModel('lantern', pivot, { castShadow: false });
     animated.lanterns.push({ pivot, phase });
-    animated.lanternLights.push({ light, baseIntensity: 4.0, phase });
+    animated.lanternLights.push({ light, baseIntensity: 4.6, phase });
   }
 
   createHangingLantern(0, -1.2, 0.0);
   createHangingLantern(1.45, 1.55, 2.1);
 
   // Warm ambient fill + cool stormy moonlight from the stern windows
-  const hemiLight = new THREE.HemisphereLight('#5c4738', '#1a120c', 0.75);
+  const hemiLight = new THREE.HemisphereLight('#785d46', '#21160e', 0.95);
   scene.add(hemiLight);
 
   const sternMoonLight = new THREE.DirectionalLight('#6b95c9', 0.9);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildCabinScene } from './scene/cabinScene.js';
 import { SoundEngine } from './audio/soundEngine.js';
 import {
@@ -56,7 +57,12 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.22;
+
+// PBR environment reflections so Blender metallic brass, iron & varnished mahogany gleam realistically
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const cabinEnvTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+pmremGenerator.dispose();
 
 const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.08, 120);
 const PLAYER_EYE_HEIGHT = 1.62;
@@ -64,6 +70,8 @@ camera.position.set(0, PLAYER_EYE_HEIGHT, -2.1);
 
 const sound = new SoundEngine();
 let world = buildCabinScene();
+world.scene.environment = cabinEnvTexture;
+world.scene.environmentIntensity = 0.52;
 let state = createInitialGameState();
 
 // First-person camera orientation (yaw / pitch)
@@ -278,6 +286,8 @@ btnReplay.addEventListener('click', () => {
   sound.playClick();
   victoryOverlay.classList.add('hidden');
   world = buildCabinScene();
+  world.scene.environment = cabinEnvTexture;
+  world.scene.environmentIntensity = 0.52;
   state = createInitialGameState();
   state.started = true;
   state.startTime = performance.now();
