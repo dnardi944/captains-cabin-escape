@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildCabinScene } from './scene/cabinScene.js';
 import { SoundEngine } from './audio/soundEngine.js';
 import {
@@ -51,28 +55,42 @@ if (isTouchDevice) {
 }
 
 // Renderer & Camera
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.18;
 
 // PBR environment reflections so Blender metallic brass, iron & varnished mahogany gleam realistically
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 const cabinEnvTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 pmremGenerator.dispose();
 
-const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.08, 120);
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.08, 130);
 const PLAYER_EYE_HEIGHT = 1.62;
 camera.position.set(0, PLAYER_EYE_HEIGHT, -2.1);
 
 const sound = new SoundEngine();
 let world = buildCabinScene();
 world.scene.environment = cabinEnvTexture;
-world.scene.environmentIntensity = 0.52;
+world.scene.environmentIntensity = 0.62;
 let state = createInitialGameState();
+
+// Cinematic Post-Processing (Subtle warm Bloom on oil lanterns, candles, lighthouse & brass glints)
+const composer = new EffectComposer(renderer);
+let renderPass = new RenderPass(world.scene, camera);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.34, // strength
+  0.55, // radius
+  0.78  // threshold — only bright flames, lantern glass, moon & specular highlights bloom
+);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
 
 // First-person camera orientation (yaw / pitch)
 let yaw = Math.PI; // Start facing South toward the Captain's Desk & Stern Windows!
@@ -287,7 +305,8 @@ btnReplay.addEventListener('click', () => {
   victoryOverlay.classList.add('hidden');
   world = buildCabinScene();
   world.scene.environment = cabinEnvTexture;
-  world.scene.environmentIntensity = 0.52;
+  world.scene.environmentIntensity = 0.62;
+  renderPass.scene = world.scene;
   state = createInitialGameState();
   state.started = true;
   state.startTime = performance.now();
@@ -432,6 +451,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
 });
 
 // =========================================================
@@ -687,6 +707,30 @@ function animate() {
     anim.dustPoints.position.y = Math.sin(t * 0.4) * 0.08;
   }
 
+  // Flickering candle flames on wall sconces
+  if (anim.candleFlames) {
+    anim.candleFlames.forEach(({ mesh, phase }) => {
+      const s = 0.92 + Math.sin(t * 14 + phase) * 0.1 + Math.cos(t * 23 + phase) * 0.05;
+      mesh.scale.set(0.95, s, 0.95);
+    });
+  }
+
+  // Slanting storm rain outside stern gallery windows
+  if (anim.rainPoints) {
+    const rPos = anim.rainPoints.geometry.attributes.position;
+    for (let i = 0; i < rPos.count; i++) {
+      let ry = rPos.getY(i) - dt * 9.5;
+      let rx = rPos.getX(i) - dt * 1.4;
+      if (ry < 0.0) {
+        ry = 4.6 + Math.random() * 0.6;
+        rx = (Math.random() - 0.5) * 9.0;
+      }
+      rPos.setX(i, rx);
+      rPos.setY(i, ry);
+    }
+    rPos.needsUpdate = true;
+  }
+
   // Spinning globe
   if (anim.globeSphere) {
     anim.globeSphere.rotation.y += globeSpinVelocity * dt;
@@ -730,7 +774,7 @@ function animate() {
   }
 
   updateHoveredInteractable();
-  renderer.render(world.scene, camera);
+  composer.render();
 }
 
 animate();
